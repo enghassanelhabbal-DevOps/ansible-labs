@@ -1,0 +1,68 @@
+---
+- name: Update apt cache (Ubuntu)
+  apt:
+    update_cache: yes
+    cache_valid_time: 3600
+  when: ansible_os_family == "Debian"
+
+- name: Install nginx
+  apt:
+    name: nginx
+    state: present
+  when: ansible_os_family == "Debian"
+  register: nginx_install
+
+- name: Create web root directory
+  file:
+    path: "{{ nginx_root }}"
+    state: directory
+    owner: "{{ nginx_user }}"
+    group: "{{ nginx_group }}"
+    mode: '0755'
+
+- name: Deploy nginx.conf template
+  template:
+    src: nginx.conf.j2
+    dest: /etc/nginx/nginx.conf
+    backup: yes
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart nginx
+  register: nginx_config
+
+- name: Validate nginx configuration
+  shell: nginx -t
+  register: nginx_test
+  changed_when: false
+  failed_when: nginx_test.rc != 0
+
+- name: Create index.html with hostname
+  copy:
+    content: |
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>{{ site_title }}</title>
+      </head>
+      <body>
+        <h1>Welcome to {{ inventory_hostname }}</h1>
+        <p>Nginx is running successfully!</p>
+      </body>
+      </html>
+    dest: "{{ nginx_root }}/index.html"
+    owner: "{{ nginx_user }}"
+    group: "{{ nginx_group }}"
+    mode: '0644'
+
+- name: Start nginx service
+  service:
+    name: nginx
+    state: started
+    enabled: yes
+    daemon_reload: yes
+
+- name: Verify nginx is running
+  shell: systemctl is-active nginx
+  register: nginx_status
+  changed_when: false

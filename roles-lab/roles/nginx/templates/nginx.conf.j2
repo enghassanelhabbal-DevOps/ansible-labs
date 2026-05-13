@@ -1,0 +1,42 @@
+user {{ nginx_user }};
+worker_processes {{ nginx_worker_processes }};
+pid /run/nginx.pid;
+ 
+events {
+    worker_connections {{ nginx_max_connections }};
+    use epoll;
+}
+ 
+http {
+    sendfile on;
+    tcp_nopush on;
+    tcp_nodelay on;
+    keepalive_timeout 65;
+    types_hash_max_size 2048;
+ 
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+ 
+    access_log /var/log/nginx/access.log;
+    error_log /var/log/nginx/error.log;
+ 
+    gzip on;
+ 
+    server {
+        listen {{ nginx_port }};
+        listen [::]:{{ nginx_port }};
+        
+        server_name {{ inventory_hostname }};
+        
+        root {{ nginx_root }};
+        index index.html;
+ 
+        location / {
+            try_files $uri $uri/ =404;
+        }
+ 
+        location ~* \.(jpg|jpeg|png|gif|ico|css|js)$ {
+            expires 30d;
+        }
+    }
+}

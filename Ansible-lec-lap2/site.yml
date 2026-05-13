@@ -1,0 +1,69 @@
+---
+- name: Configure Nginx Web Servers
+  hosts: webservers
+  become: true
+  vars:
+    nginx_port: 80
+    nginx_root: /var/www/html
+    nginx_worker_processes: 2
+
+  tasks:
+    - name: Install nginx package
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+      tags: install
+
+    - name: Deploy nginx configuration
+      ansible.builtin.template:
+        src: templates/nginx.conf.j2
+        dest: /etc/nginx/nginx.conf
+      notify: Restart nginx
+      tags: config
+
+    - name: Create web root directory
+      ansible.builtin.file:
+        path: "{{ nginx_root }}"
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: '0755'
+      tags: config
+
+    - name: Deploy index.html template
+      ansible.builtin.copy:
+        content: |
+          <html>
+          <body>
+            <h1>Welcome to {{ inventory_hostname }}</h1>
+          </body>
+          </html>
+        dest: "{{ nginx_root }}/index.html"
+        owner: www-data
+        group: www-data
+        mode: '0644'
+      tags: config
+
+    - name: Ensure nginx is started and enabled
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+      tags: service
+
+    - name: Verify Nginx is serving traffic
+      block:
+        - name: Check HTTP status on port 80
+          ansible.builtin.uri:
+            url: "http://localhost:{{ nginx_port }}"
+            status_code: 200
+      rescue:
+        - name: Print error if Nginx is down
+          ansible.builtin.debug:
+            msg: "CRITICAL: Nginx failed to respond with a 200 OK status!"
+
+  handlers:
+    - name: Restart nginx
+      ansible.builtin.service:
+        name: nginx
+        state: restarted

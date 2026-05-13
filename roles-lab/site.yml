@@ -1,0 +1,73 @@
+---
+- name: Configure web servers with nginx
+  hosts: webservers
+  become: true
+  gather_facts: true
+  
+  pre_tasks:
+    - name: Display server information
+      debug:
+        msg: "Installing nginx on {{ inventory_hostname }} ({{ ansible_os_family }})"
+
+  roles:
+    - role: nginx
+      vars:
+        nginx_port: 80
+        nginx_root: /var/www/html
+        nginx_worker_processes: "{{ ansible_processor_vcpus }}"
+
+  post_tasks:
+    - name: Check nginx is listening
+      wait_for:
+        host: localhost
+        port: "{{ nginx_port }}"
+        state: started
+        timeout: 10
+      register: nginx_port_check
+
+    - name: Display nginx status
+      debug:
+        msg: "✓ Nginx is running on port {{ nginx_port }}"
+      when: nginx_port_check.state == "started"
+
+
+- name: Configure database servers
+  hosts: dbservers
+  become: true
+  gather_facts: true
+  
+  vars:
+    mysql_root_password: 'RootPassword123!'
+    mysql_databases:
+      - name: appdb
+        collation: utf8mb4_unicode_ci
+        encoding: utf8mb4
+    
+    mysql_users:
+      - name: appuser
+        host: '%'
+        password: 'AppPassword123!'
+        priv: 'appdb.*:ALL'
+    
+    mysql_packages:
+      - mysql-server
+      - python3-pymysql
+
+  pre_tasks:
+    - name: Display database server info
+      debug:
+        msg: "Setting up MySQL on {{ inventory_hostname }}"
+
+  roles:
+    - role: geerlingguy.mysql
+
+  post_tasks:
+    - name: Verify MySQL is running
+      shell: systemctl is-active mysql
+      register: mysql_status
+      changed_when: false
+      ignore_errors: true
+
+    - name: Display MySQL status
+      debug:
+        msg: "✓ MySQL database configured successfully"

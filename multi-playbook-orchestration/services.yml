@@ -1,0 +1,24 @@
+---
+- name: Services Configuration (Web Server)
+  hosts: all
+  become: yes 
+  
+  tasks:
+    - name: Stop the Nginx service to prevent port 80 conflicts
+      ansible.builtin.service:
+        name: nginx
+        state: stopped
+      # ignore_errors is useful here in case Nginx was never installed
+      ignore_errors: true
+
+    - name: Install the Lighttpd web server package
+      ansible.builtin.apt:
+        name: lighttpd
+        state: present
+        # update_cache: yes
+
+    - name: Ensure the Lighttpd service is started and enabled on boot
+      ansible.builtin.service:
+        name: lighttpd
+        state: started
+        enabled: true

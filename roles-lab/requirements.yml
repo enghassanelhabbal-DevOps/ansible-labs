@@ -1,0 +1,4 @@
+---
+roles:
+  - name: geerlingguy.mysql
+    version: '4.3.0'
